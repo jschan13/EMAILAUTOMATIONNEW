@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>AI Email Generator</title>
+  <style>
+    body {
+      font-family: Arial;
+      text-align: center;
+      margin-top: 50px;
+      background: #f5f5f5;
+    }
+    .box {
+      background: white;
+      padding: 25px;
+      border-radius: 10px;
+      display: inline-block;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+      min-width: 320px;
+    }
+    input, select, button {
+      padding: 10px;
+      margin: 8px;
+      width: 280px;
+      font-size: 14px;
+      box-sizing: border-box;
+    }
+    input[type="text"] {
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+    input[type="text"].valid {
+      border-color: green;
+    }
+    input[type="text"].invalid {
+      border-color: red;
+    }
+    button {
+      background: black;
+      color: white;
+      border: none;
+      cursor: pointer;
+      border-radius: 4px;
+      font-size: 15px;
+    }
+    button:hover {
+      background: #333;
+    }
+    button:disabled {
+      background: #999;
+      cursor: not-allowed;
+    }
+    #status {
+      margin-top: 15px;
+      font-weight: bold;
+      font-size: 14px;
+    }
+    .hint {
+      font-size: 11px;
+      color: #888;
+      margin: 0 0 6px 0;
+    }
+    label {
+      font-weight: bold;
+      font-size: 13px;
+    }
+    .section {
+      background: #f9f9f9;
+      border: 1px solid #eee;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 14px;
+      text-align: left;
+    }
+    .section-title {
+      font-weight: bold;
+      font-size: 13px;
+      margin-bottom: 6px;
+      color: #333;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="box">
+    <h2>🚀 AI Bulk Email Generator</h2>
+
+    <div class="section">
+      <div class="section-title">⚙️ Step 1 — Your n8n Webhook URL</div>
+      <p class="hint">Paste your n8n webhook URL here. Found in your Webhook node after activating the workflow.</p>
+      <input type="text" id="webhookUrl" placeholder="http://localhost:5678/webhook/your-id" oninput="validateUrl()" />
+      <p class="hint" id="urlHint" style="color:#888;">Example: http://localhost:5678/webhook/abc123 or https://yourname.app.n8n.cloud/webhook/abc123</p>
+    </div>
+
+    <div class="section">
+      <div class="section-title">📧 Step 2 — Configure Emails</div>
+      <label>Number of Emails (max 30)</label><br>
+      <input type="number" id="count" value="5" min="1" max="30"><br>
+
+      <label>Category</label><br>
+      <select id="category">
+        <option value="All">All Categories</option>
+        <option value="Promotional">Promotional</option>
+        <option value="Transactions">Transactions</option>
+        <option value="High Impact">High Impact</option>
+      </select>
+    </div>
+
+    <button onclick="generateEmails()" id="generateBtn">⚡ Generate & Download ZIP</button>
+
+    <p id="status"></p>
+  </div>
+
+  <script>
+    function validateUrl() {
+      const urlInput = document.getElementById("webhookUrl");
+      const val = urlInput.value.trim();
+      if (val.startsWith("http://") || val.startsWith("https://")) {
+        urlInput.className = "valid";
+        return true;
+      } else if (val.length > 0) {
+        urlInput.className = "invalid";
+        return false;
+      }
+      urlInput.className = "";
+      return false;
+    }
+
+    function generateEmails() {
+      const webhookUrl = document.getElementById("webhookUrl").value.trim();
+      let count = parseInt(document.getElementById("count").value);
+      const category = document.getElementById("category").value;
+      const status = document.getElementById("status");
+      const btn = document.getElementById("generateBtn");
+
+      // Validate webhook URL
+      if (!webhookUrl) {
+        status.innerText = "⚠️ Please enter your n8n Webhook URL first (Step 1).";
+        status.style.color = "orange";
+        return;
+      }
+      if (!webhookUrl.startsWith("http://") && !webhookUrl.startsWith("https://")) {
+        status.innerText = "⚠️ Webhook URL must start with http:// or https://";
+        status.style.color = "orange";
+        return;
+      }
+
+      // Enforce limit
+      if (count > 30) {
+        count = 30;
+      }
+      if (count < 1) {
+        count = 1;
+      }
+
+      // Build URL — remove trailing slash if any
+      const base = webhookUrl.replace(/\/$/, "");
+      const url = `${base}?count=${count}&category=${encodeURIComponent(category)}`;
+
+      status.style.color = "#333";
+      status.innerText = `⏳ Generating ${count} emails... please wait.`;
+      btn.disabled = true;
+
+      fetch(url)
+        .then(res => {
+          if (!res.ok) throw new Error(`Server responded with status ${res.status}`);
+          return res.arrayBuffer();
+        })
+        .then(buffer => {
+          const blob = new Blob([buffer], { type: "application/zip" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "emails.zip";
+          a.click();
+          status.style.color = "green";
+          status.innerText = `✅ Done! ${count} emails downloaded as emails.zip`;
+          btn.disabled = false;
+        })
+        .catch(err => {
+          console.error(err);
+          status.style.color = "red";
+          status.innerText = "❌ Error: Could not reach your n8n webhook. Make sure your workflow is active and the URL is correct.";
+          btn.disabled = false;
+        });
+    }
+  </script>
+
+</body>
+</html>
